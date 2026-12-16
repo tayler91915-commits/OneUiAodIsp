@@ -1,9 +1,8 @@
 package com.custom.oneuiaod
 
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,14 +20,15 @@ class MainActivity : AppCompatActivity() {
     private var isServiceRunning = false
     private lateinit var ivImagePreview: ImageView
     private lateinit var btnRemoveImage: Button
+    private lateinit var btnNotifPermission: Button
 
-    private val imageFileName = "aod_custom_image.png"
+    private val mediaFileName = "aod_custom_media"
 
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            savePickedImage(uri)
+            savePickedMedia(uri)
         }
     }
 
@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("aod_prefs", MODE_PRIVATE)
 
         val btnOverlay = findViewById<Button>(R.id.btnOverlayPermission)
+        btnNotifPermission = findViewById(R.id.btnNotifPermission)
         ivImagePreview = findViewById(R.id.ivImagePreview)
         val btnPickImage = findViewById<Button>(R.id.btnPickImage)
         btnRemoveImage = findViewById(R.id.btnRemoveImage)
@@ -51,12 +52,18 @@ class MainActivity : AppCompatActivity() {
         val etCustomText = findViewById<EditText>(R.id.etCustomText)
         val sbBrightness = findViewById<SeekBar>(R.id.sbBrightness)
         val tvBrightnessLabel = findViewById<TextView>(R.id.tvBrightnessLabel)
+
+        val swAutoUnlock = findViewById<SwitchCompat>(R.id.swAutoUnlock)
+        val swPocketMode = findViewById<SwitchCompat>(R.id.swPocketMode)
+        val swMusicPlayer = findViewById<SwitchCompat>(R.id.swMusicPlayer)
+        val swNotifications = findViewById<SwitchCompat>(R.id.swNotifications)
         val swBurnIn = findViewById<SwitchCompat>(R.id.swBurnIn)
+
         val btnPreview = findViewById<Button>(R.id.btnPreview)
         val btnToggleService = findViewById<Button>(R.id.btnToggleService)
 
         refreshImagePreview()
-        val savedAlpha = prefs.getInt("image_alpha", 65)
+        val savedAlpha = prefs.getInt("image_alpha", 75)
         sbImageAlpha.progress = savedAlpha
         tvImageAlphaLabel.text = "Видимость картинки: $savedAlpha%"
 
@@ -80,7 +87,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnRemoveImage.setOnClickListener {
-            File(filesDir, imageFileName).delete()
+            File(filesDir, mediaFileName).delete()
             prefs.edit().putBoolean("has_image", false).apply()
             refreshImagePreview()
             Toast.makeText(this, "Картинка удалена", Toast.LENGTH_SHORT).show()
@@ -90,11 +97,18 @@ class MainActivity : AppCompatActivity() {
         val savedBrightness = prefs.getInt("brightness", 45)
         sbBrightness.progress = savedBrightness
         tvBrightnessLabel.text = "Яркость AOD: $savedBrightness%"
+
+        swAutoUnlock.isChecked = prefs.getBoolean("auto_unlock", true)
+        swPocketMode.isChecked = prefs.getBoolean("pocket_mode", true)
+        swMusicPlayer.isChecked = prefs.getBoolean("music_player", true)
+        swNotifications.isChecked = prefs.getBoolean("notifications", true)
         swBurnIn.isChecked = prefs.getBoolean("burn_in", true)
 
         when (prefs.getString("style", "oneui")) {
             "minimal" -> rgStyle.check(R.id.rbMinimal)
             "neon" -> rgStyle.check(R.id.rbNeonEdge)
+            "analog" -> rgStyle.check(R.id.rbAnalog)
+            "pixel" -> rgStyle.check(R.id.rbPixel)
             else -> rgStyle.check(R.id.rbOneUi)
         }
 
@@ -122,14 +136,20 @@ class MainActivity : AppCompatActivity() {
                 )
                 startActivity(intent)
             } else {
-                Toast.makeText(this, "Разрешение уже выдано!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Разрешение поверх окон уже выдано!", Toast.LENGTH_SHORT).show()
             }
+        }
+
+        btnNotifPermission.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
 
         fun saveSettings() {
             val style = when (rgStyle.checkedRadioButtonId) {
                 R.id.rbMinimal -> "minimal"
                 R.id.rbNeonEdge -> "neon"
+                R.id.rbAnalog -> "analog"
+                R.id.rbPixel -> "pixel"
                 else -> "oneui"
             }
             val color = when (rgColor.checkedRadioButtonId) {
@@ -149,6 +169,10 @@ class MainActivity : AppCompatActivity() {
                 .putString("color", color)
                 .putString("custom_text", etCustomText.text.toString().trim())
                 .putInt("brightness", sbBrightness.progress.coerceAtLeast(10))
+                .putBoolean("auto_unlock", swAutoUnlock.isChecked)
+                .putBoolean("pocket_mode", swPocketMode.isChecked)
+                .putBoolean("music_player", swMusicPlayer.isChecked)
+                .putBoolean("notifications", swNotifications.isChecked)
                 .putBoolean("burn_in", swBurnIn.isChecked)
                 .putString("image_mode", imgMode)
                 .putInt("image_alpha", sbImageAlpha.progress.coerceAtLeast(15))
@@ -157,7 +181,10 @@ class MainActivity : AppCompatActivity() {
 
         btnPreview.setOnClickListener {
             saveSettings()
-            startActivity(Intent(this, AodActivity::class.java))
+            val intent = Intent(this, AodActivity::class.java).apply {
+                putExtra("is_preview", true)
+            }
+            startActivity(intent)
         }
 
         btnToggleService.setOnClickListener {
@@ -175,7 +202,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 isServiceRunning = true
                 btnToggleService.text = "Остановить AOD"
-                Toast.makeText(this, "AOD активен! Заблокируй экран для проверки.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "AOD 2.0 запущен! Заблокируй экран.", Toast.LENGTH_SHORT).show()
             } else {
                 stopService(serviceIntent)
                 isServiceRunning = false
@@ -184,23 +211,27 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun savePickedImage(uri: Uri) {
-        try {
-            val source = ImageDecoder.createSource(contentResolver, uri)
-            val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val maxSide = 1080
-                val w = info.size.width
-                val h = info.size.height
-                if (w > maxSide || h > maxSide) {
-                    val scale = maxSide.toFloat() / maxOf(w, h)
-                    decoder.setTargetSize((w * scale).toInt(), (h * scale).toInt())
-                }
-            }
+    override fun onResume() {
+        super.onResume()
+        val enabled = Settings.Secure.getString(
+            contentResolver,
+            "enabled_notification_listeners"
+        )?.contains(packageName) == true
 
-            val outFile = File(filesDir, imageFileName)
-            FileOutputStream(outFile).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 90, out)
+        btnNotifPermission.text = if (enabled) {
+            "2. Уведомления и плеер: подключено ✓"
+        } else {
+            "2. Доступ к уведомлениям и плееру"
+        }
+    }
+
+    private fun savePickedMedia(uri: Uri) {
+        try {
+            val outFile = File(filesDir, mediaFileName)
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(outFile).use { output ->
+                    input.copyTo(output)
+                }
             }
 
             getSharedPreferences("aod_prefs", MODE_PRIVATE)
@@ -209,21 +240,39 @@ class MainActivity : AppCompatActivity() {
                 .apply()
 
             refreshImagePreview()
-            Toast.makeText(this, "Картинка установлена!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Файл установлен!", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            Toast.makeText(this, "Не удалось загрузить картинку", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Не удалось загрузить файл", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun refreshImagePreview() {
-        val file = File(filesDir, imageFileName)
+        val file = File(filesDir, mediaFileName)
         val hasImage = getSharedPreferences("aod_prefs", MODE_PRIVATE)
             .getBoolean("has_image", false)
 
         if (hasImage && file.exists()) {
-            ivImagePreview.setImageBitmap(BitmapFactory.decodeFile(file.absolutePath))
-            ivImagePreview.visibility = View.VISIBLE
-            btnRemoveImage.visibility = View.VISIBLE
+            try {
+                val source = ImageDecoder.createSource(file)
+                val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                    val maxSide = 300
+                    val w = info.size.width
+                    val h = info.size.height
+                    if (w > maxSide || h > maxSide) {
+                        val scale = maxSide.toFloat() / maxOf(w, h)
+                        decoder.setTargetSize((w * scale).toInt(), (h * scale).toInt())
+                    }
+                }
+                ivImagePreview.setImageDrawable(drawable)
+                if (drawable is AnimatedImageDrawable) {
+                    drawable.start()
+                }
+                ivImagePreview.visibility = View.VISIBLE
+                btnRemoveImage.visibility = View.VISIBLE
+            } catch (_: Exception) {
+                ivImagePreview.visibility = View.GONE
+                btnRemoveImage.visibility = View.GONE
+            }
         } else {
             ivImagePreview.visibility = View.GONE
             btnRemoveImage.visibility = View.GONE
