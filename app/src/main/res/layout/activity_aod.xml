@@ -26,13 +26,13 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="20dp">
 
         <ImageView
             android:id="@+id/aodStickerImage"
-            android:layout_width="170dp"
-            android:layout_height="170dp"
-            android:layout_marginBottom="16dp"
+            android:layout_width="175dp"
+            android:layout_height="175dp"
+            android:layout_marginBottom="14dp"
             android:scaleType="fitCenter"
             android:visibility="gone" />
 
@@ -48,11 +48,17 @@
             android:textColor="#3E91FF"
             android:textSize="84sp" />
 
+        <com.custom.oneuiaod.AnalogClockView
+            android:id="@+id/aodAnalogClock"
+            android:layout_width="210dp"
+            android:layout_height="210dp"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/aodDate"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:text="Ср, 16 дек."
             android:textColor="#D0D0D5"
             android:textSize="17sp" />
@@ -61,17 +67,97 @@
             android:id="@+id/aodCustomText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:textColor="#8E8E93"
             android:textSize="14sp"
             android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/llNotificationIcons"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/llMusicPlayer"
+            android:layout_width="260dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:background="#121214"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvTrackTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="Название трека"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvTrackArtist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="Исполнитель"
+                android:textColor="#8E8E93"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btnPrevTrack"
+                    android:layout_width="44dp"
+                    android:layout_height="36dp"
+                    android:gravity="center"
+                    android:text="⏮"
+                    android:textColor="#FFFFFF"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:id="@+id/btnPlayPause"
+                    android:layout_width="52dp"
+                    android:layout_height="36dp"
+                    android:gravity="center"
+                    android:text="⏯"
+                    android:textColor="#3E91FF"
+                    android:textSize="20sp" />
+
+                <TextView
+                    android:id="@+id/btnNextTrack"
+                    android:layout_width="44dp"
+                    android:layout_height="36dp"
+                    android:gravity="center"
+                    android:text="⏭"
+                    android:textColor="#FFFFFF"
+                    android:textSize="18sp" />
+            </LinearLayout>
+        </LinearLayout>
 
         <TextView
             android:id="@+id/aodBattery"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="⚡ 85%"
+            android:layout_marginTop="18dp"
+            android:text="85%"
             android:textColor="#8E8E93"
             android:textSize="14sp" />
     </LinearLayout>
@@ -80,9 +166,16 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="32dp"
+        android:layout_marginBottom="28dp"
         android:text="Двойной тап — выход"
         android:textColor="#2E2E32"
         android:textSize="12sp" />
+
+    <View
+        android:id="@+id/pocketOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:visibility="gone" />
 
 </FrameLayout>
