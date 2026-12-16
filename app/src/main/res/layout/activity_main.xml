@@ -13,9 +13,9 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="20dp"
-            android:text="OneUI AOD Customizer"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="16dp"
+            android:text="OneUI AOD 2.0"
             android:textColor="#FFFFFF"
             android:textSize="26sp"
             android:textStyle="bold" />
@@ -23,10 +23,20 @@
         <Button
             android:id="@+id/btnOverlayPermission"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginBottom="16dp"
+            android:layout_height="50dp"
+            android:layout_marginBottom="10dp"
             android:backgroundTint="#252528"
             android:text="1. Разрешить показ поверх окон"
+            android:textAllCaps="false"
+            android:textColor="#3E91FF" />
+
+        <Button
+            android:id="@+id/btnNotifPermission"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginBottom="16dp"
+            android:backgroundTint="#252528"
+            android:text="2. Доступ к уведомлениям и плееру"
             android:textAllCaps="false"
             android:textColor="#3E91FF" />
 
@@ -34,7 +44,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Своя картинка"
+            android:text="Картинка или GIF из галереи"
             android:textColor="#A0A0A5"
             android:textSize="14sp" />
 
@@ -67,7 +77,7 @@
                     android:layout_height="46dp"
                     android:layout_weight="1"
                     android:backgroundTint="#252528"
-                    android:text="Выбрать из галереи"
+                    android:text="Выбрать фото / GIF"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF" />
 
@@ -96,7 +106,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:checked="true"
-                    android:text="Стикер"
+                    android:text="Стикер / GIF"
                     android:textColor="#FFFFFF" />
 
                 <RadioButton
@@ -113,7 +123,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Видимость картинки: 65%"
+                android:text="Видимость картинки: 75%"
                 android:textColor="#A0A0A5"
                 android:textSize="13sp" />
 
@@ -122,7 +132,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:max="100"
-                android:progress="65" />
+                android:progress="75" />
         </LinearLayout>
 
         <TextView
@@ -161,6 +171,20 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Неон + подсветка граней Edge"
+                android:textColor="#FFFFFF" />
+
+            <RadioButton
+                android:id="@+id/rbAnalog"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Аналоговые (со стрелками)"
+                android:textColor="#FFFFFF" />
+
+            <RadioButton
+                android:id="@+id/rbPixel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Пиксельные (Nothing Style)"
                 android:textColor="#FFFFFF" />
         </RadioGroup>
 
@@ -243,14 +267,58 @@
             android:max="100"
             android:progress="45" />
 
-        <androidx.appcompat.widget.SwitchCompat
-            android:id="@+id/swBurnIn"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="24dp"
-            android:checked="true"
-            android:text="Защита от выгорания (сдвиг пикселей)"
-            android:textColor="#FFFFFF" />
+            android:layout_marginBottom="20dp"
+            android:background="#161618"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/swAutoUnlock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:checked="true"
+                android:text="Автовыход при разблокировке"
+                android:textColor="#FFFFFF" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/swPocketMode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:checked="true"
+                android:text="Режим «В кармане» (датчик)"
+                android:textColor="#FFFFFF" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/swMusicPlayer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:checked="true"
+                android:text="Мини-плеер музыки"
+                android:textColor="#FFFFFF" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/swNotifications"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:checked="true"
+                android:text="Иконки уведомлений"
+                android:textColor="#FFFFFF" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/swBurnIn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Защита от выгорания (сдвиг пикселей)"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnPreview"
