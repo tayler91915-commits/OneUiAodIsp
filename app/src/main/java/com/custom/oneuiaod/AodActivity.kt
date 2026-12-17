@@ -23,11 +23,13 @@ import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
+import kotlin.math.abs
 import kotlin.random.Random
 
 class AodActivity : AppCompatActivity(), SensorEventListener {
 
     private lateinit var aodContainer: LinearLayout
+    private lateinit var clockWrapper: FrameLayout
     private lateinit var pocketOverlay: View
     private lateinit var llNotificationIcons: LinearLayout
     private lateinit var llMusicPlayer: LinearLayout
@@ -61,8 +63,8 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
     private val burnInRunnable = object : Runnable {
         override fun run() {
             if (burnInProtection) {
-                val dx = Random.nextInt(-30, 31).toFloat()
-                val dy = Random.nextInt(-45, 46).toFloat()
+                val dx = Random.nextInt(-25, 26).toFloat()
+                val dy = Random.nextInt(-35, 36).toFloat()
                 aodContainer.animate().translationX(dx).translationY(dy).setDuration(800).start()
             }
             handler.postDelayed(this, 60_000L)
@@ -128,15 +130,25 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
         setContentView(R.layout.activity_aod)
         hideSystemBars()
 
+        val isPreview = intent.getBooleanExtra("is_preview", false)
         val prefs = getSharedPreferences("aod_prefs", MODE_PRIVATE)
+
         val style = prefs.getString("style", "oneui") ?: "oneui"
+        val clockFont = prefs.getString("clock_font", "sans") ?: "sans"
+        val clockWeight = prefs.getInt("clock_weight", 400)
+        val clockSize = prefs.getInt("clock_size", 78).toFloat()
+        val stretchX = prefs.getInt("clock_stretch_x", 100) / 100f
+        val stretchY = prefs.getInt("clock_stretch_y", 100) / 100f
+        val posX = prefs.getInt("clock_pos_x", 50).coerceIn(0, 100)
+        val posY = prefs.getInt("clock_pos_y", 50).coerceIn(0, 100)
+
         val colorHex = prefs.getString("color", "#3E91FF") ?: "#3E91FF"
         val customText = prefs.getString("custom_text", "") ?: ""
         val brightness = prefs.getInt("brightness", 45)
 
-        burnInProtection = prefs.getBoolean("burn_in", true)
+        burnInProtection = prefs.getBoolean("burn_in", true) && !isPreview
         autoUnlock = prefs.getBoolean("auto_unlock", true)
-        pocketMode = prefs.getBoolean("pocket_mode", true)
+        pocketMode = prefs.getBoolean("pocket_mode", true) && !isPreview
         showMusicPlayer = prefs.getBoolean("music_player", true)
         showNotifications = prefs.getBoolean("notifications", true)
 
@@ -144,7 +156,11 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
         val imageMode = prefs.getString("image_mode", "sticker") ?: "sticker"
         val imageAlpha = prefs.getInt("image_alpha", 75)
 
-        accentColor = Color.parseColor(colorHex)
+        accentColor = try {
+            Color.parseColor(colorHex)
+        } catch (_: Exception) {
+            Color.parseColor("#3E91FF")
+        }
         baseBrightness = (brightness / 100f).coerceIn(0.05f, 1.0f)
 
         window.attributes = window.attributes.apply {
@@ -152,6 +168,7 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
         }
 
         aodContainer = findViewById(R.id.aodContainer)
+        clockWrapper = findViewById(R.id.clockWrapper)
         pocketOverlay = findViewById(R.id.pocketOverlay)
         llNotificationIcons = findViewById(R.id.llNotificationIcons)
         llMusicPlayer = findViewById(R.id.llMusicPlayer)
@@ -165,14 +182,16 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
 
         val bgImage = findViewById<ImageView>(R.id.aodBgImage)
         val stickerImage = findViewById<ImageView>(R.id.aodStickerImage)
-        val clock = findViewById<TextClock>(R.id.aodClock)
+        val clock = findViewById<CustomClockView>(R.id.aodClock)
         val analogClock = findViewById<AnalogClockView>(R.id.aodAnalogClock)
         val dateView = findViewById<TextView>(R.id.aodDate)
         val customTextView = findViewById<TextView>(R.id.aodCustomText)
         val edgeBorder = findViewById<View>(R.id.edgeBorder)
+        val tvExitHint = findViewById<TextView>(R.id.tvExitHint)
 
         setupMusicPlayerStyle()
 
+        // Картинка или живой GIF
         val mediaFile = File(filesDir, "aod_custom_media")
         if (hasImage && mediaFile.exists()) {
             try {
@@ -203,18 +222,31 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
             }
         }
 
-        clock.setTextColor(accentColor)
-        when (style) {
-            "minimal" -> {
-                clock.format24Hour = "HH:mm"
-                clock.format12Hour = "hh:mm"
-                clock.textSize = 68f
-            }
-            "neon" -> {
-                clock.format24Hour = "HH:mm"
-                clock.format12Hour = "hh:mm"
-                clock.textSize = 72f
-                clock.setShadowLayer(24f, 0f, 0f, accentColor)
+        // Настройка часов (шрифт, толщина, растяжение, цвет)
+        if (style == "analog") {
+            clock.visibility = View.GONE
+            analogClock.visibility = View.VISIBLE
+            analogClock.accentColor = accentColor
+            val analogPx = ((clockSize * 2.65f) * resources.displayMetrics.density).toInt()
+            analogClock.layoutParams = FrameLayout.LayoutParams(analogPx, analogPx, Gravity.CENTER)
+            analogClock.scaleX = stretchX
+            analogClock.scaleY = stretchY
+        } else {
+            clock.visibility = View.VISIBLE
+            analogClock.visibility = View.GONE
+            val isVertical = style == "oneui"
+            val isNeon = style == "neon"
+            clock.applyConfig(
+                fontStyle = clockFont,
+                fontWeight = clockWeight,
+                clockSizeSp = clockSize,
+                stretchX = stretchX,
+                stretchY = stretchY,
+                isVertical = isVertical,
+                accentColor = accentColor,
+                enableNeonGlow = isNeon
+            )
+            if (isNeon) {
                 edgeBorder.visibility = View.VISIBLE
                 edgeBorder.background = GradientDrawable().apply {
                     setColor(Color.TRANSPARENT)
@@ -222,24 +254,14 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
                     cornerRadius = 64f
                 }
             }
-            "analog" -> {
-                clock.visibility = View.GONE
-                analogClock.visibility = View.VISIBLE
-                analogClock.accentColor = accentColor
-            }
-            "pixel" -> {
-                clock.format24Hour = "HH:mm"
-                clock.format12Hour = "hh:mm"
-                clock.textSize = 66f
-                clock.typeface = Typeface.MONOSPACE
-                clock.letterSpacing = 0.08f
-            }
-            else -> {
-                clock.format24Hour = "HH\nmm"
-                clock.format12Hour = "hh\nmm"
-                clock.textSize = 86f
-            }
         }
+
+        // Применение сохранённой позиции часов на экране
+        val dm = resources.displayMetrics
+        val maxDx = dm.widthPixels * 0.36f
+        val maxDy = dm.heightPixels * 0.36f
+        clockWrapper.translationX = ((posX - 50) / 50f) * maxDx
+        clockWrapper.translationY = ((posY - 50) / 50f) * maxDy
 
         val sdf = SimpleDateFormat("EEE, d MMM", Locale("ru"))
         dateView.text = sdf.format(Date()).replaceFirstChar { it.uppercase() }
@@ -249,6 +271,7 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
             customTextView.visibility = View.VISIBLE
         }
 
+        // Кнопки мини-плеера
         btnPrevTrack.setOnClickListener {
             AodNotificationListener.instance?.getActiveMediaController()?.transportControls?.skipToPrevious()
             handler.postDelayed({ updateMusicPlayer() }, 300L)
@@ -300,6 +323,50 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
             true
         }
 
+        // В режиме предпросмотра часы можно перетаскивать пальцем куда угодно
+        if (isPreview) {
+            tvExitHint.text = "Перетащи часы пальцем • Двойной тап — выход"
+            var downRawX = 0f
+            var downRawY = 0f
+            var startTx = 0f
+            var startTy = 0f
+            var moved = false
+
+            clockWrapper.setOnTouchListener { v, event ->
+                detector.onTouchEvent(event)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downRawX = event.rawX
+                        downRawY = event.rawY
+                        startTx = v.translationX
+                        startTy = v.translationY
+                        moved = false
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.rawX - downRawX
+                        val dy = event.rawY - downRawY
+                        if (abs(dx) > 8f || abs(dy) > 8f) moved = true
+                        v.translationX = (startTx + dx).coerceIn(-maxDx, maxDx)
+                        v.translationY = (startTy + dy).coerceIn(-maxDy, maxDy)
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (moved) {
+                            val newPosX = (50 + (v.translationX / maxDx) * 50f).toInt().coerceIn(0, 100)
+                            val newPosY = (50 + (v.translationY / maxDy) * 50f).toInt().coerceIn(0, 100)
+                            prefs.edit()
+                                .putInt("clock_pos_x", newPosX)
+                                .putInt("clock_pos_y", newPosY)
+                                .apply()
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
+
         handler.postDelayed(burnInRunnable, 60_000L)
         handler.post(mediaRefreshRunnable)
     }
@@ -307,22 +374,22 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
     private fun setupMusicPlayerStyle() {
         val density = resources.displayMetrics.density
 
-        // Полупрозрачная карточка со скруглёнными краями и тонкой рамкой
+        // Полупрозрачная закруглённая карточка плеера с тонкой стеклянной обводкой
         llMusicPlayer.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 24f * density
-            setColor(Color.parseColor("#66202028"))
-            setStroke((1f * density).toInt(), Color.parseColor("#2EFFFFFF"))
+            setColor(Color.parseColor("#661E1E28"))
+            setStroke((1f * density).toInt(), Color.parseColor("#33FFFFFF"))
         }
 
-        // Закруглённая рамка и обрезка для обложки / иконки музыки
+        // Закруглённая обложка / иконка трека
         val artRadiusPx = 12f * density
         artSizePx = (48 * density).toInt()
         ivAlbumArt.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = artRadiusPx
             setColor(Color.parseColor("#26FFFFFF"))
-            setStroke((1f * density).toInt(), Color.parseColor("#22FFFFFF"))
+            setStroke((1f * density).toInt(), Color.parseColor("#28FFFFFF"))
         }
         ivAlbumArt.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
@@ -331,7 +398,7 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
         }
         ivAlbumArt.clipToOutline = true
 
-        // Подбор контрастного цвета иконки на центральной кнопке
+        // Контрастный цвет иконки на центральной кнопке
         val lum = (0.299 * Color.red(accentColor) +
             0.587 * Color.green(accentColor) +
             0.114 * Color.blue(accentColor)) / 255.0
@@ -341,12 +408,11 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
         val sideIconSize = (24 * density).toInt()
         val mainIconSize = (28 * density).toInt()
 
-        val sideBg = createCircularRipple(Color.parseColor("#1AFFFFFF"), Color.parseColor("#3DFFFFFF"))
-        btnPrevTrack.background = sideBg
-        btnPrevTrack.setImageDrawable(createMediaIconDrawable("prev", Color.parseColor("#E6FFFFFF"), sideIconSize))
+        btnPrevTrack.background = createCircularRipple(Color.parseColor("#1DFFFFFF"), Color.parseColor("#40FFFFFF"))
+        btnPrevTrack.setImageDrawable(createMediaIconDrawable("prev", Color.parseColor("#F0FFFFFF"), sideIconSize))
 
-        btnNextTrack.background = createCircularRipple(Color.parseColor("#1AFFFFFF"), Color.parseColor("#3DFFFFFF"))
-        btnNextTrack.setImageDrawable(createMediaIconDrawable("next", Color.parseColor("#E6FFFFFF"), sideIconSize))
+        btnNextTrack.background = createCircularRipple(Color.parseColor("#1DFFFFFF"), Color.parseColor("#40FFFFFF"))
+        btnNextTrack.setImageDrawable(createMediaIconDrawable("next", Color.parseColor("#F0FFFFFF"), sideIconSize))
 
         btnPlayPause.background = createCircularRipple(accentColor, centerRippleColor)
         playIconDrawable = createMediaIconDrawable("play", iconOnAccent, mainIconSize)
@@ -392,12 +458,12 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
                 when (type) {
                     "play" -> {
                         val path = Path().apply {
-                            moveTo(cx - w * 0.16f, cy - h * 0.25f)
-                            lineTo(cx + w * 0.25f, cy)
-                            lineTo(cx - w * 0.16f, cy + h * 0.25f)
+                            moveTo(cx - w * 0.16f, cy - h * 0.26f)
+                            lineTo(cx + w * 0.26f, cy)
+                            lineTo(cx - w * 0.16f, cy + h * 0.26f)
                             close()
                         }
-                        paint.pathEffect = CornerPathEffect(w * 0.055f)
+                        paint.pathEffect = CornerPathEffect(w * 0.06f)
                         canvas.drawPath(path, paint)
                         paint.pathEffect = null
                     }
@@ -405,8 +471,8 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
                         paint.pathEffect = null
                         val barW = w * 0.15f
                         val barH = h * 0.46f
-                        val gap = w * 0.075f
-                        val r = barW * 0.45f
+                        val gap = w * 0.08f
+                        val r = barW * 0.48f
                         canvas.drawRoundRect(
                             cx - gap - barW, cy - barH / 2f,
                             cx - gap, cy + barH / 2f,
@@ -419,9 +485,9 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
                         )
                     }
                     "prev" -> {
-                        val barW = w * 0.09f
+                        val barW = w * 0.095f
                         val barH = h * 0.42f
-                        val barX = cx - w * 0.25f
+                        val barX = cx - w * 0.26f
                         canvas.drawRoundRect(
                             barX, cy - barH / 2f,
                             barX + barW, cy + barH / 2f,
@@ -433,14 +499,14 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
                             lineTo(cx + w * 0.24f, cy + h * 0.21f)
                             close()
                         }
-                        paint.pathEffect = CornerPathEffect(w * 0.04f)
+                        paint.pathEffect = CornerPathEffect(w * 0.045f)
                         canvas.drawPath(path, paint)
                         paint.pathEffect = null
                     }
                     "next" -> {
-                        val barW = w * 0.09f
+                        val barW = w * 0.095f
                         val barH = h * 0.42f
-                        val barRight = cx + w * 0.25f
+                        val barRight = cx + w * 0.26f
                         canvas.drawRoundRect(
                             barRight - barW, cy - barH / 2f,
                             barRight, cy + barH / 2f,
@@ -452,7 +518,7 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
                             lineTo(cx - w * 0.24f, cy + h * 0.21f)
                             close()
                         }
-                        paint.pathEffect = CornerPathEffect(w * 0.04f)
+                        paint.pathEffect = CornerPathEffect(w * 0.045f)
                         canvas.drawPath(path, paint)
                         paint.pathEffect = null
                     }
