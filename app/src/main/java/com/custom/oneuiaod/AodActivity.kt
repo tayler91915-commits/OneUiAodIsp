@@ -1,11 +1,12 @@
 package com.custom.oneuiaod
 
 import android.content.*
-import android.graphics.Color
-import android.graphics.ImageDecoder
-import android.graphics.Typeface
+import android.content.res.ColorStateList
+import android.graphics.*
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -30,10 +31,20 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var pocketOverlay: View
     private lateinit var llNotificationIcons: LinearLayout
     private lateinit var llMusicPlayer: LinearLayout
+    private lateinit var ivAlbumArt: ImageView
     private lateinit var tvTrackTitle: TextView
     private lateinit var tvTrackArtist: TextView
-    private lateinit var btnPlayPause: TextView
+    private lateinit var btnPrevTrack: ImageView
+    private lateinit var btnPlayPause: ImageView
+    private lateinit var btnNextTrack: ImageView
     private lateinit var batteryView: TextView
+
+    private lateinit var playIconDrawable: Drawable
+    private lateinit var pauseIconDrawable: Drawable
+    private var artSizePx = 0
+    private var lastIsPlaying: Boolean? = null
+    private var lastTrackKey: String? = null
+    private var lastHasArt = false
 
     private val handler = Handler(Looper.getMainLooper())
     private var burnInProtection = true
@@ -144,9 +155,12 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
         pocketOverlay = findViewById(R.id.pocketOverlay)
         llNotificationIcons = findViewById(R.id.llNotificationIcons)
         llMusicPlayer = findViewById(R.id.llMusicPlayer)
+        ivAlbumArt = findViewById(R.id.ivAlbumArt)
         tvTrackTitle = findViewById(R.id.tvTrackTitle)
         tvTrackArtist = findViewById(R.id.tvTrackArtist)
+        btnPrevTrack = findViewById(R.id.btnPrevTrack)
         btnPlayPause = findViewById(R.id.btnPlayPause)
+        btnNextTrack = findViewById(R.id.btnNextTrack)
         batteryView = findViewById(R.id.aodBattery)
 
         val bgImage = findViewById<ImageView>(R.id.aodBgImage)
@@ -157,7 +171,7 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
         val customTextView = findViewById<TextView>(R.id.aodCustomText)
         val edgeBorder = findViewById<View>(R.id.edgeBorder)
 
-        btnPlayPause.setTextColor(accentColor)
+        setupMusicPlayerStyle()
 
         val mediaFile = File(filesDir, "aod_custom_media")
         if (hasImage && mediaFile.exists()) {
@@ -235,7 +249,7 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
             customTextView.visibility = View.VISIBLE
         }
 
-        findViewById<TextView>(R.id.btnPrevTrack).setOnClickListener {
+        btnPrevTrack.setOnClickListener {
             AodNotificationListener.instance?.getActiveMediaController()?.transportControls?.skipToPrevious()
             handler.postDelayed({ updateMusicPlayer() }, 300L)
         }
@@ -248,7 +262,7 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
             }
             handler.postDelayed({ updateMusicPlayer() }, 300L)
         }
-        findViewById<TextView>(R.id.btnNextTrack).setOnClickListener {
+        btnNextTrack.setOnClickListener {
             AodNotificationListener.instance?.getActiveMediaController()?.transportControls?.skipToNext()
             handler.postDelayed({ updateMusicPlayer() }, 300L)
         }
@@ -288,6 +302,183 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
 
         handler.postDelayed(burnInRunnable, 60_000L)
         handler.post(mediaRefreshRunnable)
+    }
+
+    private fun setupMusicPlayerStyle() {
+        val density = resources.displayMetrics.density
+
+        // Полупрозрачная карточка со скруглёнными краями и тонкой рамкой
+        llMusicPlayer.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 24f * density
+            setColor(Color.parseColor("#66202028"))
+            setStroke((1f * density).toInt(), Color.parseColor("#2EFFFFFF"))
+        }
+
+        // Закруглённая рамка и обрезка для обложки / иконки музыки
+        val artRadiusPx = 12f * density
+        artSizePx = (48 * density).toInt()
+        ivAlbumArt.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = artRadiusPx
+            setColor(Color.parseColor("#26FFFFFF"))
+            setStroke((1f * density).toInt(), Color.parseColor("#22FFFFFF"))
+        }
+        ivAlbumArt.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, artRadiusPx)
+            }
+        }
+        ivAlbumArt.clipToOutline = true
+
+        // Подбор контрастного цвета иконки на центральной кнопке
+        val lum = (0.299 * Color.red(accentColor) +
+            0.587 * Color.green(accentColor) +
+            0.114 * Color.blue(accentColor)) / 255.0
+        val iconOnAccent = if (lum > 0.72) Color.parseColor("#111115") else Color.WHITE
+        val centerRippleColor = if (lum > 0.72) Color.parseColor("#33000000") else Color.parseColor("#44FFFFFF")
+
+        val sideIconSize = (24 * density).toInt()
+        val mainIconSize = (28 * density).toInt()
+
+        val sideBg = createCircularRipple(Color.parseColor("#1AFFFFFF"), Color.parseColor("#3DFFFFFF"))
+        btnPrevTrack.background = sideBg
+        btnPrevTrack.setImageDrawable(createMediaIconDrawable("prev", Color.parseColor("#E6FFFFFF"), sideIconSize))
+
+        btnNextTrack.background = createCircularRipple(Color.parseColor("#1AFFFFFF"), Color.parseColor("#3DFFFFFF"))
+        btnNextTrack.setImageDrawable(createMediaIconDrawable("next", Color.parseColor("#E6FFFFFF"), sideIconSize))
+
+        btnPlayPause.background = createCircularRipple(accentColor, centerRippleColor)
+        playIconDrawable = createMediaIconDrawable("play", iconOnAccent, mainIconSize)
+        pauseIconDrawable = createMediaIconDrawable("pause", iconOnAccent, mainIconSize)
+        btnPlayPause.setImageDrawable(playIconDrawable)
+    }
+
+    private fun createCircularRipple(fillColor: Int, rippleColor: Int): Drawable {
+        val content = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(fillColor)
+        }
+        val mask = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.WHITE)
+        }
+        return RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask)
+    }
+
+    private fun createMediaIconDrawable(type: String, tintColor: Int, sizePx: Int): Drawable {
+        return object : Drawable() {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = tintColor
+                style = Paint.Style.FILL
+            }
+            private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = tintColor
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+            }
+
+            override fun getIntrinsicWidth(): Int = sizePx
+            override fun getIntrinsicHeight(): Int = sizePx
+
+            override fun draw(canvas: Canvas) {
+                val b = bounds
+                val w = b.width().toFloat()
+                val h = b.height().toFloat()
+                if (w <= 0f || h <= 0f) return
+                val cx = b.left + w / 2f
+                val cy = b.top + h / 2f
+
+                when (type) {
+                    "play" -> {
+                        val path = Path().apply {
+                            moveTo(cx - w * 0.16f, cy - h * 0.25f)
+                            lineTo(cx + w * 0.25f, cy)
+                            lineTo(cx - w * 0.16f, cy + h * 0.25f)
+                            close()
+                        }
+                        paint.pathEffect = CornerPathEffect(w * 0.055f)
+                        canvas.drawPath(path, paint)
+                        paint.pathEffect = null
+                    }
+                    "pause" -> {
+                        paint.pathEffect = null
+                        val barW = w * 0.15f
+                        val barH = h * 0.46f
+                        val gap = w * 0.075f
+                        val r = barW * 0.45f
+                        canvas.drawRoundRect(
+                            cx - gap - barW, cy - barH / 2f,
+                            cx - gap, cy + barH / 2f,
+                            r, r, paint
+                        )
+                        canvas.drawRoundRect(
+                            cx + gap, cy - barH / 2f,
+                            cx + gap + barW, cy + barH / 2f,
+                            r, r, paint
+                        )
+                    }
+                    "prev" -> {
+                        val barW = w * 0.09f
+                        val barH = h * 0.42f
+                        val barX = cx - w * 0.25f
+                        canvas.drawRoundRect(
+                            barX, cy - barH / 2f,
+                            barX + barW, cy + barH / 2f,
+                            barW / 2f, barW / 2f, paint
+                        )
+                        val path = Path().apply {
+                            moveTo(cx + w * 0.24f, cy - h * 0.21f)
+                            lineTo(barX + barW + w * 0.02f, cy)
+                            lineTo(cx + w * 0.24f, cy + h * 0.21f)
+                            close()
+                        }
+                        paint.pathEffect = CornerPathEffect(w * 0.04f)
+                        canvas.drawPath(path, paint)
+                        paint.pathEffect = null
+                    }
+                    "next" -> {
+                        val barW = w * 0.09f
+                        val barH = h * 0.42f
+                        val barRight = cx + w * 0.25f
+                        canvas.drawRoundRect(
+                            barRight - barW, cy - barH / 2f,
+                            barRight, cy + barH / 2f,
+                            barW / 2f, barW / 2f, paint
+                        )
+                        val path = Path().apply {
+                            moveTo(cx - w * 0.24f, cy - h * 0.21f)
+                            lineTo(barRight - barW - w * 0.02f, cy)
+                            lineTo(cx - w * 0.24f, cy + h * 0.21f)
+                            close()
+                        }
+                        paint.pathEffect = CornerPathEffect(w * 0.04f)
+                        canvas.drawPath(path, paint)
+                        paint.pathEffect = null
+                    }
+                    "note" -> {
+                        strokePaint.strokeWidth = w * 0.08f
+                        val stemX = cx + w * 0.08f
+                        canvas.drawLine(stemX, cy + h * 0.16f, stemX, cy - h * 0.22f, strokePaint)
+                        canvas.drawLine(stemX, cy - h * 0.22f, cx + w * 0.24f, cy - h * 0.12f, strokePaint)
+                        canvas.drawCircle(cx - w * 0.03f, cy + h * 0.16f, w * 0.12f, paint)
+                    }
+                }
+            }
+
+            override fun setAlpha(alpha: Int) {
+                paint.alpha = alpha
+                strokePaint.alpha = alpha
+            }
+
+            override fun setColorFilter(colorFilter: ColorFilter?) {
+                paint.colorFilter = colorFilter
+                strokePaint.colorFilter = colorFilter
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+        }
     }
 
     private fun updateNotificationIcons() {
@@ -333,8 +524,44 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
             if (!title.isNullOrBlank()) {
                 tvTrackTitle.text = title
                 tvTrackArtist.text = artist ?: ""
+
                 val isPlaying = controller.playbackState?.state == PlaybackState.STATE_PLAYING
-                btnPlayPause.text = if (isPlaying) "⏸" else "▶"
+                if (isPlaying != lastIsPlaying) {
+                    btnPlayPause.setImageDrawable(if (isPlaying) pauseIconDrawable else playIconDrawable)
+                    lastIsPlaying = isPlaying
+                }
+
+                val trackKey = "${controller.packageName}|$title|${artist ?: ""}"
+                val artBitmap = try {
+                    meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                        ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                        ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+                } catch (_: Exception) {
+                    null
+                }
+                val hasArt = artBitmap != null && !artBitmap.isRecycled
+
+                if (trackKey != lastTrackKey || (hasArt && !lastHasArt)) {
+                    if (hasArt) {
+                        ivAlbumArt.scaleType = ImageView.ScaleType.CENTER_CROP
+                        ivAlbumArt.setImageBitmap(artBitmap)
+                    } else {
+                        try {
+                            val appIcon = packageManager.getApplicationIcon(controller.packageName)
+                            ivAlbumArt.scaleType = ImageView.ScaleType.CENTER_CROP
+                            ivAlbumArt.setImageDrawable(appIcon)
+                        } catch (_: Exception) {
+                            ivAlbumArt.scaleType = ImageView.ScaleType.FIT_CENTER
+                            val noteSize = (artSizePx * 0.56f).toInt()
+                            ivAlbumArt.setImageDrawable(
+                                createMediaIconDrawable("note", Color.parseColor("#D0D0DA"), noteSize)
+                            )
+                        }
+                    }
+                    lastTrackKey = trackKey
+                    lastHasArt = hasArt
+                }
+
                 llMusicPlayer.visibility = View.VISIBLE
                 return
             }
