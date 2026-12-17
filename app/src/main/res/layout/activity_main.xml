@@ -15,7 +15,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:layout_marginBottom="16dp"
-            android:text="OneUI AOD 2.0"
+            android:text="OneUI AOD 3.0"
             android:textColor="#FFFFFF"
             android:textSize="26sp"
             android:textStyle="bold" />
@@ -40,6 +40,7 @@
             android:textAllCaps="false"
             android:textColor="#3E91FF" />
 
+        <!-- Картинка / GIF -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -135,11 +136,12 @@
                 android:progress="75" />
         </LinearLayout>
 
+        <!-- Компоновка часов -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Стиль часов"
+            android:text="Компоновка часов"
             android:textColor="#A0A0A5"
             android:textSize="14sp" />
 
@@ -156,14 +158,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:checked="true"
-                android:text="One UI Крупные (вертикальные)"
+                android:text="One UI (вертикальные)"
                 android:textColor="#FFFFFF" />
 
             <RadioButton
                 android:id="@+id/rbMinimal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Минимализм (горизонтальные)"
+                android:text="Горизонтальные (в строку)"
                 android:textColor="#FFFFFF" />
 
             <RadioButton
@@ -179,65 +181,225 @@
                 android:layout_height="wrap_content"
                 android:text="Аналоговые (со стрелками)"
                 android:textColor="#FFFFFF" />
-
-            <RadioButton
-                android:id="@+id/rbPixel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Пиксельные (Nothing Style)"
-                android:textColor="#FFFFFF" />
         </RadioGroup>
 
+        <!-- Шрифт, толщина и растяжение -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Акцентный цвет"
+            android:text="Шрифт, толщина и растяжение часов"
             android:textColor="#A0A0A5"
             android:textSize="14sp" />
 
-        <RadioGroup
-            android:id="@+id/rgColor"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
             android:background="#161618"
-            android:orientation="horizontal"
+            android:orientation="vertical"
             android:padding="12dp">
 
-            <RadioButton
-                android:id="@+id/rbWhite"
-                android:layout_width="0dp"
+            <Spinner
+                android:id="@+id/spClockFont"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginBottom="12dp"
+                android:background="#252528"
+                android:paddingHorizontal="10dp" />
+
+            <TextView
+                android:id="@+id/tvClockWeightLabel"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Белый"
+                android:text="Толщина шрифта: 400 (Обычный)"
+                android:textColor="#A0A0A5"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/sbClockWeight"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:max="8"
+                android:progress="3" />
+
+            <TextView
+                android:id="@+id/tvClockSizeLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Размер часов: 78"
+                android:textColor="#A0A0A5"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/sbClockSize"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:max="80"
+                android:progress="42" />
+
+            <TextView
+                android:id="@+id/tvStretchXLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Растяжение по ширине: 100%"
+                android:textColor="#A0A0A5"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/sbStretchX"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:max="150"
+                android:progress="50" />
+
+            <TextView
+                android:id="@+id/tvStretchYLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Растяжение по высоте: 100%"
+                android:textColor="#A0A0A5"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/sbStretchY"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="170"
+                android:progress="50" />
+        </LinearLayout>
+
+        <!-- Палитра цветов -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Цвет часов и акцентов"
+            android:textColor="#A0A0A5"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="#161618"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/vColorPreview"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="10dp" />
+
+                <TextView
+                    android:id="@+id/tvColorHex"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Выбранный цвет: #3E91FF"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/llColorRow1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:gravity="center"
+                android:orientation="horizontal" />
+
+            <LinearLayout
+                android:id="@+id/llColorRow2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:gravity="center"
+                android:orientation="horizontal" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Свой оттенок (радуга):"
+                android:textColor="#A0A0A5"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/sbCustomHue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="360"
+                android:progress="215" />
+        </LinearLayout>
+
+        <!-- Позиция часов -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Позиция часов (или двигай пальцем в предпросмотре)"
+            android:textColor="#A0A0A5"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="#161618"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvPosXLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Сдвиг влево / вправо: 0%"
+                android:textColor="#A0A0A5"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/sbPosX"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:max="100"
+                android:progress="50" />
+
+            <TextView
+                android:id="@+id/tvPosYLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Сдвиг вверх / вниз: 0%"
+                android:textColor="#A0A0A5"
+                android:textSize="13sp" />
+
+            <SeekBar
+                android:id="@+id/sbPosY"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:max="100"
+                android:progress="50" />
+
+            <Button
+                android:id="@+id/btnResetPos"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:backgroundTint="#252528"
+                android:text="Вернуть часы по центру"
+                android:textAllCaps="false"
                 android:textColor="#FFFFFF" />
-
-            <RadioButton
-                android:id="@+id/rbBlue"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:checked="true"
-                android:text="OneUI"
-                android:textColor="#3E91FF" />
-
-            <RadioButton
-                android:id="@+id/rbPurple"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Неон"
-                android:textColor="#A855F7" />
-
-            <RadioButton
-                android:id="@+id/rbMint"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="Мята"
-                android:textColor="#10B981" />
-        </RadioGroup>
+        </LinearLayout>
 
         <EditText
             android:id="@+id/etCustomText"
@@ -326,7 +488,7 @@
             android:layout_height="52dp"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#252528"
-            android:text="Предпросмотр AOD"
+            android:text="Предпросмотр AOD (можно двигать часы)"
             android:textAllCaps="false"
             android:textColor="#FFFFFF" />
 
