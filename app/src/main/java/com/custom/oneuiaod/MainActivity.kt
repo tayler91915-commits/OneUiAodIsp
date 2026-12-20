@@ -101,7 +101,6 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("aod_prefs", MODE_PRIVATE)
         val density = resources.displayMetrics.density
 
-        // Минималистичная подпись "by Galaxy Mode"
         val tvWatermark = findViewById<TextView>(R.id.tvGalaxyModeWatermark)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             tvWatermark.typeface = Typeface.create(Typeface.SANS_SERIF, 200, false)
@@ -158,7 +157,6 @@ class MainActivity : AppCompatActivity() {
         val btnPreview = findViewById<Button>(R.id.btnPreview)
         val btnToggleService = findViewById<Button>(R.id.btnToggleService)
 
-        // Закругление миниатюры превью фото / GIF
         val thumbRadius = 12f * density
         ivImagePreview.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
@@ -167,7 +165,6 @@ class MainActivity : AppCompatActivity() {
         }
         ivImagePreview.clipToOutline = true
 
-        // Настройка сенсорных ползунков палитры
         hueSlider = GradientSliderView(this).apply {
             setGradient(
                 intArrayOf(
@@ -221,7 +218,6 @@ class MainActivity : AppCompatActivity() {
         populateColorRow(llColorRow2, presetColorsRow2)
         updateColorUI(selectedColorHex, syncSliders = true)
 
-        // Список шрифтов
         val fontLabels = fontEntries.map { it.second }
         val fontAdapter = object : ArrayAdapter<String>(
             this, android.R.layout.simple_spinner_item, fontLabels
@@ -336,7 +332,6 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Часы возвращены по центру", Toast.LENGTH_SHORT).show()
         }
 
-        // Медиа: отдельные кнопки для Фото и GIF
         refreshImagePreview()
         val savedAlpha = prefs.getInt("image_alpha", 75)
         sbImageAlpha.progress = savedAlpha
@@ -556,7 +551,6 @@ class MainActivity : AppCompatActivity() {
         tvColorName.text = presetName
         tvColorHex.text = normalized
 
-        // Живое мини-превью часов на чисто чёрном AMOLED-фоне
         tvSampleClockBadge.setTextColor(parsed)
         tvSampleClockBadge.setShadowLayer(10f, 0f, 0f, borderTint)
         tvSampleClockBadge.background = GradientDrawable().apply {
@@ -627,7 +621,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun deleteStoredMedia() {
-        listOf("gif", "webp", "png", "jpg", "jpeg", "tmp").forEach { ext ->
+        listOf("gif", "webp", "png", "jpg", "jpeg").forEach { ext ->
             File(filesDir, "$mediaFileName.$ext").delete()
         }
         File(filesDir, mediaFileName).delete()
@@ -667,9 +661,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun savePickedMedia(uri: Uri) {
+        val tempFile = File(filesDir, "$mediaFileName.tmp")
         try {
             val mime = contentResolver.getType(uri).orEmpty()
-            val tempFile = File(filesDir, "$mediaFileName.tmp")
             contentResolver.openInputStream(uri)?.use { input ->
                 FileOutputStream(tempFile).use { output ->
                     input.copyTo(output)
@@ -719,8 +713,9 @@ class MainActivity : AppCompatActivity() {
                 if (ext == "gif") "GIF-анимация установлена!" else "Изображение установлено!",
                 Toast.LENGTH_SHORT
             ).show()
-        } catch (_: Exception) {
-            Toast.makeText(this, "Ошибка при загрузке файла", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            tempFile.delete()
+            Toast.makeText(this, "Ошибка: ${e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -784,9 +779,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Кастомный сенсорный градиент-ползунок для палитры цветов.
-     */
     private class GradientSliderView(context: Context) : View(context) {
 
         var onProgressChanged: ((Float) -> Unit)? = null
