@@ -1,38 +1,49 @@
 package com.custom.oneuiaod
 
+import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.ImageDecoder
+import android.graphics.*
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.View
-import android.view.ViewGroup
+import android.view.*
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
 
     private var isServiceRunning = false
     private lateinit var ivImagePreview: ImageView
+    private lateinit var tvMediaTypeLabel: TextView
     private lateinit var btnRemoveImage: Button
     private lateinit var btnNotifPermission: Button
     private lateinit var sbPosX: SeekBar
     private lateinit var sbPosY: SeekBar
     private lateinit var tvPosXLabel: TextView
     private lateinit var tvPosYLabel: TextView
+
+    private lateinit var llPaletteCard: LinearLayout
     private lateinit var vColorPreview: View
+    private lateinit var tvColorName: TextView
     private lateinit var tvColorHex: TextView
+    private lateinit var tvSampleClockBadge: TextView
+    private lateinit var hueSlider: GradientSliderView
+    private lateinit var satSlider: GradientSliderView
 
     private var selectedColorHex = "#3E91FF"
+    private var currentHue = 215f
+    private var currentSat = 0.76f
     private val mediaFileName = "aod_custom_media"
+    private val swatchViews = mutableListOf<Pair<String, FrameLayout>>()
+    private var previewAnimatedDrawable: AnimatedImageDrawable? = null
 
     private val fontEntries = listOf(
         "sans" to "1. One UI Классика (Sans)",
@@ -52,16 +63,33 @@ class MainActivity : AppCompatActivity() {
     )
 
     private val presetColorsRow1 = listOf(
-        "#FFFFFF", "#3E91FF", "#A855F7", "#10B981", "#EF4444", "#F97316"
+        "#FFFFFF" to "Чистый белый",
+        "#3E91FF" to "One UI Синий",
+        "#A855F7" to "Галактик неон",
+        "#EC4899" to "Розовый неон",
+        "#EF4444" to "Коралл",
+        "#F97316" to "Янтарь"
     )
     private val presetColorsRow2 = listOf(
-        "#FACC15", "#EC4899", "#06B6D4", "#84CC16", "#FB7185", "#94A3B8"
+        "#FACC15" to "Солнечный",
+        "#10B981" to "Мятный",
+        "#06B6D4" to "Ледяной циан",
+        "#A3E635" to "Лайм",
+        "#C084FC" to "Лаванда",
+        "#94A3B8" to "Титан"
     )
 
-    private val pickImageLauncher = registerForActivityResult(
-        ActivityResultContracts.GetContent()
+    private val pickMediaLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
             savePickedMedia(uri)
         }
     }
@@ -71,11 +99,20 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         val prefs = getSharedPreferences("aod_prefs", MODE_PRIVATE)
+        val density = resources.displayMetrics.density
+
+        // Минималистичная подпись "by Galaxy Mode"
+        val tvWatermark = findViewById<TextView>(R.id.tvGalaxyModeWatermark)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            tvWatermark.typeface = Typeface.create(Typeface.SANS_SERIF, 200, false)
+        }
 
         val btnOverlay = findViewById<Button>(R.id.btnOverlayPermission)
         btnNotifPermission = findViewById(R.id.btnNotifPermission)
         ivImagePreview = findViewById(R.id.ivImagePreview)
+        tvMediaTypeLabel = findViewById(R.id.tvMediaTypeLabel)
         val btnPickImage = findViewById<Button>(R.id.btnPickImage)
+        val btnPickGif = findViewById<Button>(R.id.btnPickGif)
         btnRemoveImage = findViewById(R.id.btnRemoveImage)
         val rgImageMode = findViewById<RadioGroup>(R.id.rgImageMode)
         val sbImageAlpha = findViewById<SeekBar>(R.id.sbImageAlpha)
@@ -92,11 +129,15 @@ class MainActivity : AppCompatActivity() {
         val tvStretchYLabel = findViewById<TextView>(R.id.tvStretchYLabel)
         val sbStretchY = findViewById<SeekBar>(R.id.sbStretchY)
 
+        llPaletteCard = findViewById(R.id.llPaletteCard)
         vColorPreview = findViewById(R.id.vColorPreview)
+        tvColorName = findViewById(R.id.tvColorName)
         tvColorHex = findViewById(R.id.tvColorHex)
+        tvSampleClockBadge = findViewById(R.id.tvSampleClockBadge)
         val llColorRow1 = findViewById<LinearLayout>(R.id.llColorRow1)
         val llColorRow2 = findViewById<LinearLayout>(R.id.llColorRow2)
-        val sbCustomHue = findViewById<SeekBar>(R.id.sbCustomHue)
+        val flHueSlider = findViewById<FrameLayout>(R.id.flHueSlider)
+        val flSatSlider = findViewById<FrameLayout>(R.id.flSatSlider)
 
         tvPosXLabel = findViewById(R.id.tvPosXLabel)
         sbPosX = findViewById(R.id.sbPosX)
@@ -117,6 +158,70 @@ class MainActivity : AppCompatActivity() {
         val btnPreview = findViewById<Button>(R.id.btnPreview)
         val btnToggleService = findViewById<Button>(R.id.btnToggleService)
 
+        // Закругление миниатюры превью фото / GIF
+        val thumbRadius = 12f * density
+        ivImagePreview.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, thumbRadius)
+            }
+        }
+        ivImagePreview.clipToOutline = true
+
+        // Настройка сенсорных ползунков палитры
+        hueSlider = GradientSliderView(this).apply {
+            setGradient(
+                intArrayOf(
+                    Color.parseColor("#FF3B30"),
+                    Color.parseColor("#FFCC00"),
+                    Color.parseColor("#34C759"),
+                    Color.parseColor("#00C7BE"),
+                    Color.parseColor("#007AFF"),
+                    Color.parseColor("#AF52DE"),
+                    Color.parseColor("#FF2D55"),
+                    Color.parseColor("#FF3B30")
+                )
+            )
+            onProgressChanged = { p ->
+                currentHue = p * 360f
+                val c = Color.HSVToColor(floatArrayOf(currentHue, currentSat, 1.0f))
+                selectedColorHex = String.format("#%06X", 0xFFFFFF and c)
+                updateColorUI(selectedColorHex, "Свой оттенок", syncSliders = false)
+            }
+        }
+        flHueSlider.addView(
+            hueSlider,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        satSlider = GradientSliderView(this).apply {
+            onProgressChanged = { p ->
+                currentSat = p.coerceIn(0f, 1f)
+                val c = Color.HSVToColor(floatArrayOf(currentHue, currentSat, 1.0f))
+                selectedColorHex = String.format("#%06X", 0xFFFFFF and c)
+                updateColorUI(
+                    selectedColorHex,
+                    if (currentSat < 0.05f) "Чистый белый" else "Свой оттенок",
+                    syncSliders = false
+                )
+            }
+        }
+        flSatSlider.addView(
+            satSlider,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        selectedColorHex = prefs.getString("color", "#3E91FF") ?: "#3E91FF"
+        populateColorRow(llColorRow1, presetColorsRow1)
+        populateColorRow(llColorRow2, presetColorsRow2)
+        updateColorUI(selectedColorHex, syncSliders = true)
+
+        // Список шрифтов
         val fontLabels = fontEntries.map { it.second }
         val fontAdapter = object : ArrayAdapter<String>(
             this, android.R.layout.simple_spinner_item, fontLabels
@@ -208,25 +313,6 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
-        selectedColorHex = prefs.getString("color", "#3E91FF") ?: "#3E91FF"
-        updateColorPreview(selectedColorHex)
-
-        populateColorRow(llColorRow1, presetColorsRow1)
-        populateColorRow(llColorRow2, presetColorsRow2)
-
-        sbCustomHue.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) {
-                    val c = Color.HSVToColor(floatArrayOf(progress.toFloat(), 0.85f, 1.0f))
-                    val hex = String.format("#%06X", 0xFFFFFF and c)
-                    selectedColorHex = hex
-                    updateColorPreview(hex)
-                }
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
         sbPosX.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 val rel = (progress - 50) * 2
@@ -250,6 +336,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Часы возвращены по центру", Toast.LENGTH_SHORT).show()
         }
 
+        // Медиа: отдельные кнопки для Фото и GIF
         refreshImagePreview()
         val savedAlpha = prefs.getInt("image_alpha", 75)
         sbImageAlpha.progress = savedAlpha
@@ -270,14 +357,20 @@ class MainActivity : AppCompatActivity() {
         })
 
         btnPickImage.setOnClickListener {
-            pickImageLauncher.launch("image/*")
+            pickMediaLauncher.launch(arrayOf("image/*"))
+        }
+
+        btnPickGif.setOnClickListener {
+            pickMediaLauncher.launch(arrayOf("image/gif"))
         }
 
         btnRemoveImage.setOnClickListener {
-            File(filesDir, mediaFileName).delete()
-            prefs.edit().putBoolean("has_image", false).apply()
+            previewAnimatedDrawable?.stop()
+            previewAnimatedDrawable = null
+            deleteStoredMedia()
+            prefs.edit().putBoolean("has_image", false).remove("media_ext").apply()
             refreshImagePreview()
-            Toast.makeText(this, "Картинка удалена", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Файл удалён", Toast.LENGTH_SHORT).show()
         }
 
         etCustomText.setText(prefs.getString("custom_text", ""))
@@ -383,43 +476,113 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun populateColorRow(container: LinearLayout, colors: List<String>) {
+    private fun populateColorRow(container: LinearLayout, colors: List<Pair<String, String>>) {
         val density = resources.displayMetrics.density
-        val sizePx = (38 * density).toInt()
-        val marginPx = (6 * density).toInt()
+        val outerSize = (42 * density).toInt()
+        val innerSize = (31 * density).toInt()
+        val marginPx = (4 * density).toInt()
 
-        for (hex in colors) {
-            val dot = View(this).apply {
-                layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
+        for ((hex, name) in colors) {
+            val slot = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(outerSize, outerSize).apply {
                     setMargins(marginPx, 0, marginPx, 0)
                 }
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor(hex))
-                    setStroke((2 * density).toInt(), Color.parseColor("#44FFFFFF"))
+                val dot = View(this@MainActivity).apply {
+                    layoutParams = FrameLayout.LayoutParams(innerSize, innerSize, Gravity.CENTER)
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor(hex))
+                    }
                 }
+                addView(dot)
                 setOnClickListener {
                     selectedColorHex = hex
-                    updateColorPreview(hex)
+                    updateColorUI(hex, name, syncSliders = true)
                 }
             }
-            container.addView(dot)
+            swatchViews.add(hex.uppercase() to slot)
+            container.addView(slot)
         }
     }
 
-    private fun updateColorPreview(hex: String) {
+    private fun updateColorUI(hex: String, customName: String? = null, syncSliders: Boolean) {
         val density = resources.displayMetrics.density
+        val normalized = hex.uppercase()
         val parsed = try {
-            Color.parseColor(hex)
+            Color.parseColor(normalized)
         } catch (_: Exception) {
             Color.parseColor("#3E91FF")
         }
+
+        if (syncSliders) {
+            val hsv = FloatArray(3)
+            Color.colorToHSV(parsed, hsv)
+            if (hsv[1] > 0.03f) {
+                currentHue = hsv[0]
+            }
+            currentSat = hsv[1]
+            hueSlider.setSliderProgress(currentHue / 360f)
+            satSlider.setSliderProgress(currentSat)
+        }
+
+        val pureHueColor = Color.HSVToColor(floatArrayOf(currentHue, 1.0f, 1.0f))
+        hueSlider.setThumbColor(pureHueColor)
+        satSlider.setGradient(intArrayOf(Color.WHITE, pureHueColor))
+        satSlider.setThumbColor(parsed)
+
+        val borderTint = Color.argb(
+            80,
+            Color.red(parsed),
+            Color.green(parsed),
+            Color.blue(parsed)
+        )
+        llPaletteCard.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 22f * density
+            setColor(Color.parseColor("#141418"))
+            setStroke((1.2f * density).toInt(), borderTint)
+        }
+
+        val presetName = (presetColorsRow1 + presetColorsRow2)
+            .firstOrNull { it.first.equals(normalized, ignoreCase = true) }?.second
+            ?: customName
+            ?: "Свой оттенок"
+
         vColorPreview.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(parsed)
-            setStroke((2 * density).toInt(), Color.WHITE)
+            setStroke((2f * density).toInt(), Color.parseColor("#CCFFFFFF"))
         }
-        tvColorHex.text = "Выбранный цвет: $hex"
+        tvColorName.text = presetName
+        tvColorHex.text = normalized
+
+        // Живое мини-превью часов на чисто чёрном AMOLED-фоне
+        tvSampleClockBadge.setTextColor(parsed)
+        tvSampleClockBadge.setShadowLayer(10f, 0f, 0f, borderTint)
+        tvSampleClockBadge.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 14f * density
+            setColor(Color.BLACK)
+            setStroke((1f * density).toInt(), Color.parseColor("#2AFFFFFF"))
+        }
+
+        for ((swatchHex, slot) in swatchViews) {
+            val isSelected = swatchHex == normalized
+            slot.background = if (isSelected) {
+                GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.TRANSPARENT)
+                    setStroke((2f * density).toInt(), Color.WHITE)
+                }
+            } else {
+                null
+            }
+            slot.animate()
+                .scaleX(if (isSelected) 1.08f else 1.0f)
+                .scaleY(if (isSelected) 1.08f else 1.0f)
+                .setDuration(140)
+                .start()
+        }
     }
 
     override fun onResume() {
@@ -444,59 +607,297 @@ class MainActivity : AppCompatActivity() {
         } else {
             "2. Доступ к уведомлениям и плееру"
         }
+        previewAnimatedDrawable?.start()
+    }
+
+    override fun onPause() {
+        previewAnimatedDrawable?.stop()
+        super.onPause()
+    }
+
+    private fun resolveMediaFile(): File? {
+        val prefs = getSharedPreferences("aod_prefs", MODE_PRIVATE)
+        val ext = prefs.getString("media_ext", null)
+        val candidates = listOfNotNull(
+            ext?.let { File(filesDir, "$mediaFileName.$it") },
+            File(filesDir, "$mediaFileName.gif"),
+            File(filesDir, mediaFileName)
+        )
+        return candidates.firstOrNull { it.exists() && it.length() > 0L }
+    }
+
+    private fun deleteStoredMedia() {
+        listOf("gif", "webp", "png", "jpg", "jpeg", "tmp").forEach { ext ->
+            File(filesDir, "$mediaFileName.$ext").delete()
+        }
+        File(filesDir, mediaFileName).delete()
+    }
+
+    private fun detectMediaType(file: File, mime: String): String {
+        try {
+            FileInputStream(file).use { input ->
+                val h = ByteArray(12)
+                val read = input.read(h)
+                if (read >= 6) {
+                    val ascii6 = String(h, 0, 6, Charsets.US_ASCII)
+                    if (ascii6 == "GIF87a" || ascii6 == "GIF89a") return "gif"
+                }
+                if (read >= 8) {
+                    val ftyp = String(h, 4, 4, Charsets.US_ASCII)
+                    if (ftyp == "ftyp") return "mp4"
+                }
+                if (read >= 12) {
+                    val riff = String(h, 0, 4, Charsets.US_ASCII)
+                    val webp = String(h, 8, 4, Charsets.US_ASCII)
+                    if (riff == "RIFF" && webp == "WEBP") return "webp"
+                }
+                if (read >= 4 && h[0] == 0x89.toByte() && h[1] == 0x50.toByte() && h[2] == 0x4E.toByte()) {
+                    return "png"
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return when {
+            mime.contains("gif", ignoreCase = true) -> "gif"
+            mime.contains("webp", ignoreCase = true) -> "webp"
+            mime.contains("png", ignoreCase = true) -> "png"
+            mime.startsWith("video/", ignoreCase = true) -> "mp4"
+            else -> "jpg"
+        }
     }
 
     private fun savePickedMedia(uri: Uri) {
         try {
-            val outFile = File(filesDir, mediaFileName)
+            val mime = contentResolver.getType(uri).orEmpty()
+            val tempFile = File(filesDir, "$mediaFileName.tmp")
             contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(outFile).use { output ->
+                FileOutputStream(tempFile).use { output ->
                     input.copyTo(output)
                 }
+            } ?: run {
+                Toast.makeText(this, "Не удалось открыть выбранный файл", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            if (!tempFile.exists() || tempFile.length() == 0L) {
+                tempFile.delete()
+                Toast.makeText(this, "Файл пустой", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val ext = detectMediaType(tempFile, mime)
+            if (ext == "mp4") {
+                tempFile.delete()
+                Toast.makeText(
+                    this,
+                    "Это видео MP4 (как в Telegram), а не настоящий .gif. Выбери файл .gif!",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+
+            previewAnimatedDrawable?.stop()
+            previewAnimatedDrawable = null
+            deleteStoredMedia()
+
+            val outFile = File(filesDir, "$mediaFileName.$ext")
+            val moved = tempFile.renameTo(outFile)
+            if (!moved) {
+                tempFile.copyTo(outFile, overwrite = true)
+                tempFile.delete()
             }
 
             getSharedPreferences("aod_prefs", MODE_PRIVATE)
                 .edit()
                 .putBoolean("has_image", true)
+                .putString("media_ext", ext)
                 .apply()
 
             refreshImagePreview()
-            Toast.makeText(this, "Файл установлен!", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Не удалось загрузить файл", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                this,
+                if (ext == "gif") "GIF-анимация установлена!" else "Изображение установлено!",
+                Toast.LENGTH_SHORT
+            ).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Ошибка при загрузке файла", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun refreshImagePreview() {
-        val file = File(filesDir, mediaFileName)
+        previewAnimatedDrawable?.stop()
+        previewAnimatedDrawable = null
+
+        val file = resolveMediaFile()
         val hasImage = getSharedPreferences("aod_prefs", MODE_PRIVATE)
             .getBoolean("has_image", false)
 
-        if (hasImage && file.exists()) {
+        if (hasImage && file != null) {
+            val isGif = detectMediaType(file, "") == "gif"
+            val sizeKb = (file.length() / 1024L).coerceAtLeast(1L)
+            tvMediaTypeLabel.text = if (isGif) {
+                "Активно: GIF-анимация • $sizeKb КБ"
+            } else {
+                "Активно: фото • $sizeKb КБ"
+            }
+
             try {
                 val source = ImageDecoder.createSource(file)
                 val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
-                    val maxSide = 300
-                    val w = info.size.width
-                    val h = info.size.height
-                    if (w > maxSide || h > maxSide) {
-                        val scale = maxSide.toFloat() / maxOf(w, h)
-                        decoder.setTargetSize((w * scale).toInt(), (h * scale).toInt())
+                    if (!info.isAnimated) {
+                        val maxSide = 320
+                        val w = info.size.width
+                        val h = info.size.height
+                        if (w > maxSide || h > maxSide) {
+                            val scale = maxSide.toFloat() / maxOf(w, h)
+                            decoder.setTargetSize((w * scale).toInt(), (h * scale).toInt())
+                        }
+                    } else if (info.size.width > 900 || info.size.height > 900) {
+                        decoder.setTargetSampleSize(2)
                     }
-                }
-                ivImagePreview.setImageDrawable(drawable)
-                if (drawable is AnimatedImageDrawable) {
-                    drawable.start()
                 }
                 ivImagePreview.visibility = View.VISIBLE
                 btnRemoveImage.visibility = View.VISIBLE
+                ivImagePreview.setImageDrawable(drawable)
+                if (drawable is AnimatedImageDrawable) {
+                    drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                    previewAnimatedDrawable = drawable
+                    ivImagePreview.post { drawable.start() }
+                }
             } catch (_: Exception) {
-                ivImagePreview.visibility = View.GONE
-                btnRemoveImage.visibility = View.GONE
+                val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                if (bmp != null) {
+                    ivImagePreview.visibility = View.VISIBLE
+                    btnRemoveImage.visibility = View.VISIBLE
+                    ivImagePreview.setImageBitmap(bmp)
+                } else {
+                    ivImagePreview.visibility = View.GONE
+                    btnRemoveImage.visibility = View.GONE
+                    tvMediaTypeLabel.text = "Не удалось прочитать файл — выбери другой GIF"
+                }
             }
         } else {
+            ivImagePreview.setImageDrawable(null)
             ivImagePreview.visibility = View.GONE
             btnRemoveImage.visibility = View.GONE
+            tvMediaTypeLabel.text = "Файл не выбран (GIF, PNG, JPG, WEBP)"
+        }
+    }
+
+    /**
+     * Кастомный сенсорный градиент-ползунок для палитры цветов.
+     */
+    private class GradientSliderView(context: Context) : View(context) {
+
+        var onProgressChanged: ((Float) -> Unit)? = null
+
+        private var sliderProgress = 0.5f
+        private var colors = intArrayOf(Color.WHITE, Color.BLUE)
+        private var thumbFill = Color.BLUE
+
+        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val trackBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.parseColor("#33FFFFFF")
+        }
+        private val thumbShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#55000000")
+        }
+        private val thumbFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val thumbStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.WHITE
+        }
+
+        private val trackRect = RectF()
+        private val density = resources.displayMetrics.density
+        private val thumbRadius = 11f * density
+        private val trackHeight = 12f * density
+        private val padX = 14f * density
+
+        init {
+            trackBorderPaint.strokeWidth = 1f * density
+            thumbStrokePaint.strokeWidth = 2.5f * density
+        }
+
+        fun setGradient(newColors: IntArray) {
+            colors = newColors
+            rebuildShader()
+            invalidate()
+        }
+
+        fun setSliderProgress(p: Float) {
+            sliderProgress = p.coerceIn(0f, 1f)
+            invalidate()
+        }
+
+        fun setThumbColor(color: Int) {
+            thumbFill = color
+            invalidate()
+        }
+
+        private fun rebuildShader() {
+            if (width <= 0) return
+            val left = padX
+            val right = (width - padX).coerceAtLeast(left + 1f)
+            trackPaint.shader = LinearGradient(
+                left, 0f, right, 0f,
+                colors, null, Shader.TileMode.CLAMP
+            )
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            rebuildShader()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val cy = height / 2f
+            val left = padX
+            val right = (width - padX).coerceAtLeast(left + 1f)
+            val corner = trackHeight / 2f
+
+            trackRect.set(left, cy - corner, right, cy + corner)
+            canvas.drawRoundRect(trackRect, corner, corner, trackPaint)
+            canvas.drawRoundRect(trackRect, corner, corner, trackBorderPaint)
+
+            val cx = left + (right - left) * sliderProgress
+            canvas.drawCircle(cx, cy + 1.5f * density, thumbRadius + 1.5f * density, thumbShadowPaint)
+            thumbFillPaint.color = thumbFill
+            canvas.drawCircle(cx, cy, thumbRadius, thumbFillPaint)
+            canvas.drawCircle(cx, cy, thumbRadius, thumbStrokePaint)
+        }
+
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    updateFromX(event.x)
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    updateFromX(event.x)
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    performClick()
+                    return true
+                }
+            }
+            return super.onTouchEvent(event)
+        }
+
+        override fun performClick(): Boolean = super.performClick()
+
+        private fun updateFromX(x: Float) {
+            val left = padX
+            val right = (width - padX).coerceAtLeast(left + 1f)
+            val p = ((x - left) / (right - left)).coerceIn(0f, 1f)
+            sliderProgress = p
+            invalidate()
+            onProgressChanged?.invoke(p)
         }
     }
 }
