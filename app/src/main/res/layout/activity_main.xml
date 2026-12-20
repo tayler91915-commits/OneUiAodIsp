@@ -13,12 +13,24 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="16dp"
+            android:layout_marginTop="10dp"
             android:text="OneUI AOD 3.0"
             android:textColor="#FFFFFF"
             android:textSize="26sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvGalaxyModeWatermark"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="16dp"
+            android:alpha="0.28"
+            android:fontFamily="sans-serif-thin"
+            android:letterSpacing="0.22"
+            android:text="by Galaxy Mode"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp" />
 
         <Button
             android:id="@+id/btnOverlayPermission"
@@ -45,7 +57,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Картинка или GIF из галереи"
+            android:text="Картинка или GIF-анимация"
             android:textColor="#A0A0A5"
             android:textSize="14sp" />
 
@@ -67,7 +79,7 @@
                     android:id="@+id/ivImagePreview"
                     android:layout_width="56dp"
                     android:layout_height="56dp"
-                    android:layout_marginEnd="12dp"
+                    android:layout_marginEnd="10dp"
                     android:background="#0A0A0C"
                     android:scaleType="centerCrop"
                     android:visibility="gone" />
@@ -78,27 +90,48 @@
                     android:layout_height="46dp"
                     android:layout_weight="1"
                     android:backgroundTint="#252528"
-                    android:text="Выбрать фото / GIF"
+                    android:text="Фото"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF" />
 
                 <Button
+                    android:id="@+id/btnPickGif"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="#243146"
+                    android:text="GIF"
+                    android:textAllCaps="false"
+                    android:textColor="#7AB8FF" />
+
+                <Button
                     android:id="@+id/btnRemoveImage"
-                    android:layout_width="wrap_content"
+                    android:layout_width="46dp"
                     android:layout_height="46dp"
                     android:layout_marginStart="8dp"
                     android:backgroundTint="#3A1D1D"
-                    android:text="Убрать"
+                    android:padding="0dp"
+                    android:text="✕"
                     android:textAllCaps="false"
                     android:textColor="#FF6B6B"
                     android:visibility="gone" />
             </LinearLayout>
 
+            <TextView
+                android:id="@+id/tvMediaTypeLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Файл не выбран (GIF, PNG, JPG, WEBP)"
+                android:textColor="#8E8E93"
+                android:textSize="12sp" />
+
             <RadioGroup
                 android:id="@+id/rgImageMode"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
                 <RadioButton
@@ -272,43 +305,71 @@
                 android:progress="50" />
         </LinearLayout>
 
-        <!-- Палитра цветов -->
+        <!-- Фирменная палитра цветов для часов -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:text="Цвет часов и акцентов"
+            android:text="Палитра часов и акцентов"
             android:textColor="#A0A0A5"
             android:textSize="14sp" />
 
         <LinearLayout
+            android:id="@+id/llPaletteCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:background="#161618"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="16dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="16dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <View
                     android:id="@+id/vColorPreview"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:layout_marginEnd="10dp" />
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="12dp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvColorName"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="One UI Синий"
+                        android:textColor="#FFFFFF"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/tvColorHex"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="#3E91FF"
+                        android:textColor="#8E8E99"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <TextView
-                    android:id="@+id/tvColorHex"
+                    android:id="@+id/tvSampleClockBadge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Выбранный цвет: #3E91FF"
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp" />
+                    android:fontFamily="sans-serif-light"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="7dp"
+                    android:text="12:45"
+                    android:textColor="#3E91FF"
+                    android:textSize="18sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -323,23 +384,36 @@
                 android:id="@+id/llColorRow2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="16dp"
                 android:gravity="center"
                 android:orientation="horizontal" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Свой оттенок (радуга):"
-                android:textColor="#A0A0A5"
-                android:textSize="13sp" />
+                android:layout_marginBottom="4dp"
+                android:text="Оттенок"
+                android:textColor="#9A9AA6"
+                android:textSize="12sp" />
 
-            <SeekBar
-                android:id="@+id/sbCustomHue"
+            <FrameLayout
+                android:id="@+id/flHueSlider"
                 android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_marginBottom="10dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:max="360"
-                android:progress="215" />
+                android:layout_marginBottom="4dp"
+                android:text="Насыщенность (Белый — Пастель — Неон)"
+                android:textColor="#9A9AA6"
+                android:textSize="12sp" />
+
+            <FrameLayout
+                android:id="@+id/flSatSlider"
+                android:layout_width="match_parent"
+                android:layout_height="34dp" />
         </LinearLayout>
 
         <!-- Позиция часов -->
