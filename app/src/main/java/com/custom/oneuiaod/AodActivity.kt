@@ -43,6 +43,7 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
 
     private lateinit var playIconDrawable: Drawable
     private lateinit var pauseIconDrawable: Drawable
+    private var activeAnimatedDrawable: AnimatedImageDrawable? = null
     private var artSizePx = 0
     private var lastIsPlaying: Boolean? = null
     private var lastTrackKey: String? = null
@@ -191,34 +192,47 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
 
         setupMusicPlayerStyle()
 
-        // Картинка или живой GIF
-        val mediaFile = File(filesDir, "aod_custom_media")
-        if (hasImage && mediaFile.exists()) {
+        // Картинка или живой GIF (с учётом расширения и безопасного декодирования)
+        val savedExt = prefs.getString("media_ext", null)
+        val mediaFile = listOfNotNull(
+            savedExt?.let { File(filesDir, "aod_custom_media.$it") },
+            File(filesDir, "aod_custom_media.gif"),
+            File(filesDir, "aod_custom_media")
+        ).firstOrNull { it.exists() && it.length() > 0L }
+
+        if (hasImage && mediaFile != null) {
+            val targetView = if (imageMode == "wallpaper") bgImage else stickerImage
+            val alphaFloat = (imageAlpha / 100f).coerceIn(0.15f, 1.0f)
             try {
                 val source = ImageDecoder.createSource(mediaFile)
                 val drawable = ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
-                    val maxSide = 1080
-                    val w = info.size.width
-                    val h = info.size.height
-                    if (w > maxSide || h > maxSide) {
-                        val scale = maxSide.toFloat() / maxOf(w, h)
-                        decoder.setTargetSize((w * scale).toInt(), (h * scale).toInt())
+                    if (!info.isAnimated) {
+                        val maxSide = 1080
+                        val w = info.size.width
+                        val h = info.size.height
+                        if (w > maxSide || h > maxSide) {
+                            val scale = maxSide.toFloat() / maxOf(w, h)
+                            decoder.setTargetSize((w * scale).toInt(), (h * scale).toInt())
+                        }
+                    } else if (info.size.width > 1200 || info.size.height > 1200) {
+                        decoder.setTargetSampleSize(2)
                     }
                 }
-                val alphaFloat = (imageAlpha / 100f).coerceIn(0.15f, 1.0f)
-                if (imageMode == "wallpaper") {
-                    bgImage.setImageDrawable(drawable)
-                    bgImage.alpha = alphaFloat
-                    bgImage.visibility = View.VISIBLE
-                } else {
-                    stickerImage.setImageDrawable(drawable)
-                    stickerImage.alpha = alphaFloat
-                    stickerImage.visibility = View.VISIBLE
-                }
+                targetView.alpha = alphaFloat
+                targetView.visibility = View.VISIBLE
+                targetView.setImageDrawable(drawable)
                 if (drawable is AnimatedImageDrawable) {
-                    drawable.start()
+                    drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                    activeAnimatedDrawable = drawable
+                    targetView.post { drawable.start() }
                 }
             } catch (_: Exception) {
+                val bmp = BitmapFactory.decodeFile(mediaFile.absolutePath)
+                if (bmp != null) {
+                    targetView.alpha = alphaFloat
+                    targetView.visibility = View.VISIBLE
+                    targetView.setImageBitmap(bmp)
+                }
             }
         }
 
@@ -374,7 +388,6 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
     private fun setupMusicPlayerStyle() {
         val density = resources.displayMetrics.density
 
-        // Полупрозрачная закруглённая карточка плеера с тонкой стеклянной обводкой
         llMusicPlayer.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 24f * density
@@ -382,7 +395,6 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
             setStroke((1f * density).toInt(), Color.parseColor("#33FFFFFF"))
         }
 
-        // Закруглённая обложка / иконка трека
         val artRadiusPx = 12f * density
         artSizePx = (48 * density).toInt()
         ivAlbumArt.background = GradientDrawable().apply {
@@ -398,7 +410,6 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
         }
         ivAlbumArt.clipToOutline = true
 
-        // Контрастный цвет иконки на центральной кнопке
         val lum = (0.299 * Color.red(accentColor) +
             0.587 * Color.green(accentColor) +
             0.114 * Color.blue(accentColor)) / 255.0
@@ -637,6 +648,7 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        activeAnimatedDrawable?.start()
         proximitySensor?.let {
             sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
@@ -672,6 +684,8 @@ class AodActivity : AppCompatActivity(), SensorEventListener {
     }
 
     override fun onDestroy() {
+        activeAnimatedDrawable?.stop()
+        activeAnimatedDrawable = null
         handler.removeCallbacks(burnInRunnable)
         handler.removeCallbacks(mediaRefreshRunnable)
         AodNotificationListener.onUpdateListener = null
